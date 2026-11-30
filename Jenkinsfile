@@ -77,7 +77,7 @@ pipeline {
                 done
                 echo 'SonarQube did not become ready in 5 minutes' >&2
                 exit 1'''
-                withCredentials([string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')]) {
+                withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
                     sh '''./backend/mvnw -f backend/pom.xml -B -ntp \\
                       org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \\
                       -Dsonar.host.url="$SONAR_HOST_URL" \\

@@ -7,7 +7,7 @@ This repository contains the Spring Boot API and Angular application from the co
 - Jenkins runs in the Vagrant Ubuntu VM at `http://192.168.33.10:8080`.
 - Docker Engine and Docker Compose are installed in that VM. Jenkins is in the `docker` group so a pipeline can build and start containers.
 - Jenkins runs the `AppGestionDesProjets-CI-CD` pipeline from the `Jenkinsfile`. It checks backend/frontend code, runs SonarQube, builds the images, skips external image publishing by default, and deploys the local stack.
-- Jenkins stores the local SonarQube token as secret-text credential `sonarqube-token`. The token is not in this repository.
+- Jenkins stores the local SonarQube token as secret-text credential `sonarqube-ci-token`. The token is not in this repository.
 - The backend test and frontend build/test have passed locally.
 - `backend/Dockerfile` and `frontend/Dockerfile` build the API and Angular UI.
 - `compose.yaml` defines MySQL, the API, the UI, Prometheus, Grafana, and optional SonarQube on a dedicated network. MySQL data is stored in the `mysql-data` volume.
@@ -93,7 +93,7 @@ The pipeline uses this SonarQube credential in Jenkins:
 
 | Credential ID | Type | Purpose |
 |---|---|---|
-| `sonarqube-token` | Secret text | Submit scans to the local SonarQube service |
+| `sonarqube-ci-token` | Secret text | Submit scans to the local SonarQube service |
 
 Open Jenkins at http://192.168.33.10:8080 and select **AppGestionDesProjets-CI-CD** to see builds. The pipeline's Docker Hub publishing parameter is off by default.
 
