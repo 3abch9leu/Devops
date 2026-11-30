@@ -61,6 +61,12 @@ pipeline {
             }
         }
 
+        stage('Archive backend artifact') {
+            steps {
+                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+            }
+        }
+
         stage('SonarQube analysis') {
             steps {
                 sh 'docker compose stop mysql || true'
