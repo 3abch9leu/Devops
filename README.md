@@ -6,9 +6,9 @@ This repository contains the Spring Boot API and Angular application from the co
 
 - Jenkins runs in the Vagrant Ubuntu VM at `http://192.168.33.10:8080`.
 - Docker Engine and Docker Compose are installed in that VM. Jenkins is in the `docker` group so a pipeline can build and start containers.
-- Jenkins runs the `AppGestionDesProjets-CI-CD` pipeline from the `Jenkinsfile`. It checks backend/frontend code, runs SonarQube, builds the images, skips external image publishing by default, and deploys the local stack.
+- Jenkins runs the `AppGestionDesProjets-CI-CD` pipeline from the `Jenkinsfile`.
 - Jenkins stores the local SonarQube token as secret-text credential `sonarqube-ci-token`. The token is not in this repository.
-- The backend test and frontend build/test have passed locally.
+- In Jenkins build #8, backend tests, frontend tests/build, and SonarQube analysis passed. The Docker image build then stopped because a Docker Hub layer download was reset by the remote connection. The push and deployment stages were not reached.
 - `backend/Dockerfile` and `frontend/Dockerfile` build the API and Angular UI.
 - `compose.yaml` defines MySQL, the API, the UI, Prometheus, Grafana, and optional SonarQube on a dedicated network. MySQL data is stored in the `mysql-data` volume.
 - Spring Boot exposes health and Prometheus metrics at `/actuator/health` and `/actuator/prometheus`.
@@ -81,9 +81,9 @@ npm run build
 
 ## Run the Jenkins pipeline
 
-The intended Jenkins job is **AppGestionDesProjets-CI-CD**, using **Pipeline script from SCM**:
+The Jenkins job is **AppGestionDesProjets-CI-CD**, using **Pipeline script from SCM**:
 
-- Repository URL: `file:///vagrant/app`
+- Repository URL: `git://127.0.0.1:9418/app.git`
 - Branch: `*/main`
 - Script path: `Jenkinsfile`
 
@@ -95,7 +95,7 @@ The pipeline uses this SonarQube credential in Jenkins:
 |---|---|---|
 | `sonarqube-ci-token` | Secret text | Submit scans to the local SonarQube service |
 
-Open Jenkins at http://192.168.33.10:8080 and select **AppGestionDesProjets-CI-CD** to see builds. The pipeline's Docker Hub publishing parameter is off by default.
+Open Jenkins at http://192.168.33.10:8080 and select **AppGestionDesProjets-CI-CD** to see builds. Build #8 checked out commit `996324b`; its tests and SonarQube analysis succeeded. The Docker image stage failed during an upstream image-layer download, so the build is not fully green yet. Retry the failed image-build stage after the VM's internet connection is stable.
 
 The `PUSH_IMAGE` parameter is off by default. Turn it on only after the Docker Hub credential has been added. Set the `DOCKER_IMAGE` build parameter to the image name required by the assignment, including your Docker Hub account namespace, for example `dockerhub_username/nomprenom_classe_nomprojet` (lowercase for Docker Hub).
 
@@ -116,9 +116,28 @@ Prometheus scrapes Spring Boot every 15 seconds. Grafana's dashboard shows backe
 
 ## Still needed for a fully submitted project
 
-1. Replace `etudiant`/`classe`/`nomprojet` placeholders with your required student and class values.
-2. Create or choose your personal GitHub repository using the course naming format, then push this prepared branch there.
-3. Add a Docker Hub username/token in Jenkins as username/password credential ID `dockerhub-credentials`, set the `DOCKER_IMAGE` parameter to your account and required image name, then enable `PUSH_IMAGE`. Docker Hub publishing cannot run without your account/token.
-4. Save evidence of the successful Jenkins build, SonarQube result, Docker containers, and Grafana dashboard for your course demonstration.
+1. Replace the `nomprenom_classe_nomprojet` and `dockerhub_username` placeholders with the required naming values.
+2. Create or choose your personal Git repository using the course naming format and push this prepared branch. The current Jenkins source is a local mirror, not that personal repository.
+3. Retry **Build container images**. Build #8 failed because the VM lost its connection while downloading image layers from the registry; it did not fail in the application tests or Sonar scan.
+4. Add your Docker Hub username and access token to Jenkins as username/password credential ID `dockerhub-credentials`. Set `DOCKER_IMAGE` to the required lowercase account/image name and enable `PUSH_IMAGE`; publishing was skipped because no personal Docker Hub credential or image name was supplied.
+5. After image build and push pass, verify the local stack and save evidence of the Jenkins run, SonarQube result, containers, and Grafana dashboard.
+6. A GitHub webhook is optional in the teacher's email. Set it up after Jenkins is pointed at your personal repository if you want pushes to trigger builds automatically.
 
-The Docker build context excludes local `node_modules` and build caches. External publication and account credentials are not included in this checkout. The first Jenkins run is being completed locally; update this section with its final result after the run finishes.
+The Docker build context excludes local `node_modules` and build caches. External publication and account credentials are not included in this checkout. The local SonarQube token stays in Jenkins credentials and is not stored in Git.
+
+## Teacher's mi-validation checklist
+
+The teacher's email requires a personal Git repository, a Jenkins Pipeline with a `Jenkinsfile`, source checkout, Spring Boot build, tests if present, Docker image build, and Docker Hub push. A webhook is optional.
+
+| Email requirement | Current state |
+|---|---|
+| Personal Git repository | Prepared code exists locally; personal repository/name still needs your account and naming values. |
+| Jenkins Pipeline and Jenkinsfile | Pipeline job exists and its Jenkinsfile is configured. |
+| Checkout | Works from the VM's local read-only mirror. It must be switched to your personal repository before submission. |
+| Spring Boot build and tests | Passed in Jenkins build #8. |
+| Tests if they exist | Backend test passed; frontend tests and production build passed in build #8. |
+| Docker image build | Configured, but build #8 was interrupted by a registry network connection reset while pulling base-image layers. |
+| Docker Hub push | Pipeline stage is configured, but it is conditional and was not run because your Docker Hub credential and final image name are not set. |
+| Webhook | Optional; not configured. |
+
+SonarQube and Grafana go beyond the requirements listed in the email. The separate project brief also asks for SonarQube analysis and monitoring, so their setup supports the broader assignment. SonarQube analysis was completed successfully in build #8; downloading its image alone would not count as analysis.
