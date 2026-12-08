@@ -61,34 +61,72 @@ pipeline {
             }
         }
 
-        stage('Archive backend artifact') {
-            steps {
-                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
-            }
-        }
-
         stage('SonarQube analysis') {
             steps {
-                sh 'docker compose stop mysql || true'
                 sh 'docker compose --profile analysis up -d sonarqube'
                 sh '''for i in $(seq 1 60); do
-                  if curl --fail --silent "$SONAR_HOST_URL/api/system/status" | grep -q '"status":"UP"'; then exit 0; fi
+                  if curl --fail --silent http://localhost:9000/api/system/status | grep -q '"status":"UP"'; then exit 0; fi
                   sleep 5
                 done
                 echo 'SonarQube did not become ready in 5 minutes' >&2
                 exit 1'''
-                withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
+                withSonarQubeEnv('Local SonarQube') {
                     sh '''./backend/mvnw -f backend/pom.xml -B -ntp \\
-                      org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \\
-                      -Dsonar.host.url="$SONAR_HOST_URL" \\
-                      -Dsonar.token="$SONAR_TOKEN" \\
-                      -Dsonar.projectKey=app-gestion-projets'''
+                      org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'''
                 }
             }
-            post {
-                always {
-                    sh 'docker compose --profile analysis stop sonarqube || true'
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
+                        sh '''task_file=$(find backend -type f -name report-task.txt -print -quit)
+                        if [ -z "$task_file" ]; then
+                          echo 'SonarQube report-task.txt was not created' >&2
+                          exit 1
+                        fi
+                        task_id=$(sed -n 's/^ceTaskId=//p' "$task_file")
+                        if [ -z "$task_id" ]; then
+                          echo 'SonarQube compute-engine task ID is missing' >&2
+                          exit 1
+                        fi
+                        analysis_id=''
+                        for i in $(seq 1 60); do
+                          task_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" \\
+                            "$SONAR_HOST_URL/api/ce/task?id=$task_id") || exit 1
+                          task_status=$(printf '%s' "$task_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"]["status"])')
+                          if [ "$task_status" = 'SUCCESS' ]; then
+                            analysis_id=$(printf '%s' "$task_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"].get("analysisId", ""))')
+                            break
+                          fi
+                          if [ "$task_status" = 'FAILED' ] || [ "$task_status" = 'CANCELED' ]; then
+                            echo "SonarQube analysis task ended with status $task_status" >&2
+                            exit 1
+                          fi
+                          sleep 5
+                        done
+                        if [ -z "$analysis_id" ]; then
+                          echo 'SonarQube analysis did not finish within 5 minutes' >&2
+                          exit 1
+                        fi
+                        gate_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" \\
+                          "$SONAR_HOST_URL/api/qualitygates/project_status?analysisId=$analysis_id") || exit 1
+                        gate_status=$(printf '%s' "$gate_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["projectStatus"]["status"])')
+                        echo "SonarQube Quality Gate: $gate_status"
+                        if [ "$gate_status" != 'OK' ]; then
+                          echo 'Quality Gate did not pass; packaging and image publication are stopped.' >&2
+                          exit 1
+                        fi'''
+                    }
                 }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh './backend/mvnw -f backend/pom.xml -B -ntp package -DskipTests'
+                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
             }
         }
 
