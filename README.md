@@ -4,7 +4,7 @@ This repository contains the Spring Boot API and Angular application from the co
 
 ## Detailed implementation record
 
-This section records the local work completed on 8 December 2026. The latest code changes are in the Windows working tree; they have not yet been committed, copied to Jenkins's Git mirror, or published to GitHub.
+This section records the local work completed on 8 December 2026. The code changes are committed locally as `1e5dbc9` (tests and coverage) and `2cb49d8` (pass the saved Sonar token to the scanner). They are available in the VM's Jenkins mirror, but have not been pushed to GitHub.
 
 ### Files changed
 
@@ -22,7 +22,7 @@ The existing `BackendApplicationTests.contextLoads` test is still present. It st
 - The SonarQube Jenkins plugin `sonar` version `2.19.1` is installed and loaded. The initially extracted plugin directory was incomplete, so it was preserved as `sonar.incomplete-20261208` and Jenkins re-extracted the verified plugin archive.
 - Jenkins global configuration now contains an installation named **Local SonarQube**, pointing to `http://localhost:9000` from inside the VM. The saved secret-text credential ID is `sonarqube-ci-token`; its value is not stored in this repository or printed here.
 - SonarQube is at http://192.168.33.10:9000. The project key in `backend/pom.xml` is `app-gestion-projets`.
-- The Quality Gate stage currently polls SonarQube's Compute Engine task and project status APIs using the Jenkins credential. I attempted to create the webhook with that credential, but SonarQube returned HTTP 403 because it lacks permission to manage webhooks. This polling design avoids needing that webhook; it still needs confirmation in a Jenkins run that the credential can read the task and gate status.
+- The Quality Gate stage currently polls SonarQube's Compute Engine task and project status APIs using the Jenkins credential. I attempted to create the webhook with that credential, but SonarQube returned HTTP 403 because it lacks permission to manage webhooks. This polling design avoids needing that optional webhook; the credential's scan and gate permissions still need a successful Jenkins verification.
 - If the course evaluator specifically requires a webhook, a SonarQube project administrator must add one for this project pointing to `http://172.18.0.1:8080/sonarqube-webhook/`. The existing scanner token cannot create it.
 
 ### Current pipeline order
@@ -55,9 +55,9 @@ Result: **BUILD SUCCESS**; seven tests ran with zero failures or errors (one Spr
 
 ### Still to verify or provide
 
-- The updated Jenkinsfile has not yet been run. Its new Sonar plugin binding, Compute Engine polling, and Quality Gate API permissions still need a Jenkins build.
-- The updated files need to be committed and copied into the VM's read-only Jenkins Git mirror before that build can use them.
-- SonarQube analysis and the gate result from the new tests have not yet been recorded.
+- Jenkins build #9 ran the updated backend tests (7 passed) and frontend tests/build (2 tests passed), but Sonar analysis failed with HTTP 401 because the scanner did not receive the token.
+- I fixed the scanner credential binding and committed it as `2cb49d8`. Jenkins build #10 repeated the backend tests (7 passed) and frontend tests/build (2 passed). At the last confirmed check, SonarQube was still `STARTING` after the pipeline restarted it, and Jenkins was waiting for it to become ready. The final scan and gate result for build #10 have not been confirmed.
+- The pipeline stages after SonarQube (Quality Gate, package, image build, deploy/monitor) still need a successful Jenkins run.
 - Prometheus/Grafana deployment previously failed during an image download; retry after the CI build.
 - The teacher's Docker Hub push needs the student's final image name and a `dockerhub-credentials` Jenkins credential. `PUSH_IMAGE` remains off by default.
 - The repository's `origin` points to `https://github.com/Alaa-Rami/DevOps-AppGestionDesProjets.git`, but these latest changes have not been pushed there. Docker Hub publication and GitHub webhook setup are also not complete.
@@ -69,8 +69,9 @@ Result: **BUILD SUCCESS**; seven tests ran with zero failures or errors (one Spr
 - Docker Engine and Docker Compose are installed in that VM. Jenkins is in the `docker` group so a pipeline can build and start containers.
 - Jenkins runs the `AppGestionDesProjets-CI-CD` pipeline from the `Jenkinsfile`.
 - Jenkins stores the local SonarQube token as secret-text credential `sonarqube-ci-token`. The token is not in this repository.
-- In Jenkins build #8, the then-current backend tests, frontend tests/build, SonarQube analysis, and backend/frontend Docker image builds passed. Deployment stopped while Docker was downloading a monitoring image layer and the remote connection reset. The conditional Docker Hub push was skipped because account credentials are not set. The new tests and Quality Gate stage described above have not been run in Jenkins yet.
-- The VM's frontend, backend, MySQL, Jenkins, and SonarQube services were running after the latest resume; Prometheus and Grafana still need a deployment retry.
+- Jenkins build #8 passed the then-current backend tests, frontend tests/build, SonarQube analysis, and backend/frontend image builds. Deployment stopped while Docker was downloading a monitoring image layer and the registry connection reset. Docker Hub push was skipped because account credentials were not set.
+- Build #10 passed the new backend and frontend test/build stages. Its SonarQube scan and all later stages remain unverified because SonarQube was still starting during the last check. Jenkins and the Vagrant VM were reachable before that check; the VM became slow to respond while SonarQube restarted.
+- Prometheus and Grafana still need a deployment retry and verification.
 - `backend/Dockerfile` and `frontend/Dockerfile` build the API and Angular UI.
 - `compose.yaml` defines MySQL, the API, the UI, Prometheus, Grafana, and optional SonarQube on a dedicated network. MySQL data is stored in the `mysql-data` volume.
 - Spring Boot exposes health and Prometheus metrics at `/actuator/health` and `/actuator/prometheus`.
@@ -157,7 +158,7 @@ The pipeline uses this SonarQube credential in Jenkins:
 |---|---|---|
 | `sonarqube-ci-token` | Secret text | Submit scans to the local SonarQube service |
 
-Open Jenkins at http://192.168.33.10:8080 and select **AppGestionDesProjets-CI-CD** to see builds. Build #8's tests, SonarQube analysis, and Docker image builds succeeded. Its deployment stage failed while downloading a monitoring image layer because the VM's registry connection reset. The latest local backend verification added six unit tests and JaCoCo coverage, but Jenkins has not yet run those changes.
+Open Jenkins at http://192.168.33.10:8080 and select **AppGestionDesProjets-CI-CD** to see builds. Build #10 is the latest verification run: its seven backend tests and two frontend tests passed, as did the Angular production build. Build #9's Sonar scan returned HTTP 401; the token binding was fixed in commit `2cb49d8`, but build #10's Sonar scan and Quality Gate result have not been confirmed yet.
 
 The `PUSH_IMAGE` parameter is off by default. Turn it on only after the Docker Hub credential has been added. Set the `DOCKER_IMAGE` build parameter to the image name required by the assignment, including your Docker Hub account namespace, for example `dockerhub_username/nomprenom_classe_nomprojet` (lowercase for Docker Hub).
 
@@ -196,11 +197,12 @@ The teacher's email requires a personal Git repository, a Jenkins Pipeline with 
 | Personal Git repository | Prepared code exists locally; personal repository/name still needs your account and naming values. |
 | Jenkins Pipeline and Jenkinsfile | Pipeline job exists and its Jenkinsfile is configured. |
 | Checkout | Works from the VM's local read-only mirror. It must be switched to your personal repository before submission. |
-| Spring Boot build and tests | Seven backend tests passed locally on 8 December 2026; the updated Jenkins run is still pending. |
-| Tests if they exist | Backend tests and JaCoCo report passed locally; frontend tests and production build passed in Jenkins build #8. |
-| Docker image build | Backend and frontend image builds passed in Jenkins build #8; the revised pipeline has not yet rerun them. |
-| Local deployment | MySQL, API, and frontend are running from the built images. Jenkins deployment stopped while downloading monitoring image layers. |
+| Spring Boot build and tests | Seven backend tests passed in Jenkins build #10. |
+| Tests if they exist | Backend tests passed; two frontend tests and Angular production build passed in Jenkins build #10. JaCoCo generated the backend report. |
+| SonarQube and Quality Gate | Build #9 failed scanner authentication (401). Build #10 restarted SonarQube but scan/gate is not confirmed; its credential binding fix is committed in `2cb49d8`. |
+| Docker image build | Backend and frontend image builds passed in Jenkins build #8; build #10 has not reached this stage in the verified logs. |
+| Local deployment | Existing MySQL, API, and frontend containers were up before the last slow VM check. Pipeline deployment of monitoring services still needs verification. |
 | Docker Hub push | Pipeline stage is configured, but it is conditional and was not run because your Docker Hub credential and final image name are not set. |
 | Webhook | Optional; not configured. |
 
-SonarQube and Grafana go beyond the requirements listed in the email. The separate project brief also asks for SonarQube analysis and monitoring, so their setup supports the broader assignment. SonarQube analysis was completed successfully in build #8; downloading its image alone would not count as analysis.
+SonarQube and Grafana go beyond the requirements listed in the teacher's email. The separate project brief also asks for SonarQube analysis and monitoring, so their setup supports the broader assignment. SonarQube analysis completed successfully in build #8; analysis and Quality Gate for the latest code still need verification.
