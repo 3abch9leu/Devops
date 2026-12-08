@@ -71,8 +71,11 @@ pipeline {
                 echo 'SonarQube did not become ready in 5 minutes' >&2
                 exit 1'''
                 withSonarQubeEnv('Local SonarQube') {
-                    sh '''./backend/mvnw -f backend/pom.xml -B -ntp \\
-                      org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'''
+                    withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
+                        sh '''./backend/mvnw -f backend/pom.xml -B -ntp \\
+                          -Dsonar.token="$SONAR_TOKEN" \\
+                          org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'''
+                    }
                 }
             }
         }
