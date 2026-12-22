@@ -71,7 +71,7 @@ pipeline {
         stage('SonarQube analysis') {
             steps {
                 // 4 GB VM: SonarQube needs the app containers' memory; Deploy brings them back.
-                sh 'docker compose stop backend frontend prometheus grafana || true'
+                sh 'docker compose stop backend frontend prometheus grafana mysql || true'
                 sh 'docker compose --profile analysis up -d sonarqube'
                 sh '''for i in $(seq 1 120); do
                   if curl --fail --silent http://localhost:9000/api/system/status | grep -q '"status":"UP"'; then exit 0; fi
@@ -91,7 +91,7 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
-                timeout(time: 10, unit: 'MINUTES') {
+                timeout(time: 30, unit: 'MINUTES') {
                     withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
                         sh '''task_file=$(find backend -type f -name report-task.txt -print -quit)
                         if [ -z "$task_file" ]; then
@@ -104,7 +104,9 @@ pipeline {
                           exit 1
                         fi
                         analysis_id=''
-                        for i in $(seq 1 60); do
+                        # slow 4 GB VM: processing has taken over 9 minutes
+                        set +x
+                        for i in $(seq 1 300); do
                           task_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" \\
                             "$SONAR_HOST_URL/api/ce/task?id=$task_id") || exit 1
                           task_status=$(printf '%s' "$task_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"]["status"])')
@@ -119,7 +121,7 @@ pipeline {
                           sleep 5
                         done
                         if [ -z "$analysis_id" ]; then
-                          echo 'SonarQube analysis did not finish within 5 minutes' >&2
+                          echo 'SonarQube analysis did not finish within 25 minutes' >&2
                           exit 1
                         fi
                         gate_json=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" \\
