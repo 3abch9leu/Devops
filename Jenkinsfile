@@ -70,12 +70,14 @@ pipeline {
 
         stage('SonarQube analysis') {
             steps {
+                // 4 GB VM: SonarQube needs the app containers' memory; Deploy brings them back.
+                sh 'docker compose stop backend frontend prometheus grafana || true'
                 sh 'docker compose --profile analysis up -d sonarqube'
-                sh '''for i in $(seq 1 60); do
+                sh '''for i in $(seq 1 120); do
                   if curl --fail --silent http://localhost:9000/api/system/status | grep -q '"status":"UP"'; then exit 0; fi
-                  sleep 5
+                  sleep 10
                 done
-                echo 'SonarQube did not become ready in 5 minutes' >&2
+                echo 'SonarQube did not become ready in 20 minutes' >&2
                 exit 1'''
                 withSonarQubeEnv('Local SonarQube') {
                     withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {

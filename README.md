@@ -11,15 +11,16 @@ Where this section and the older notes below disagree, this section is correct.
 - Adding an enterprise in the browser works. A failed save or load now shows an error message instead of doing nothing. The earlier failure was not reproduced; a stopped or still-starting backend is the likely cause.
 - Frontend: 2 of 2 tests and the production build pass (run on Windows). The new frontend Docker image builds in the VM.
 
-### Changed, not yet committed or run in Jenkins
+### Changed, committed, not yet run in Jenkins
 - `Jenkinsfile`: new separate **Build** stage (teacher requirement).
 - Enterprise page: error message on failed load or save.
+- SonarQube stage: app containers are paused first and the startup wait is 20 minutes. SonarQube reached UP this way in a manual test.
 
 ### Not finished
 - No Jenkins run has passed from start to end. Build #8 failed at deployment, #9 at SonarQube (HTTP 401), #10 at deployment, and #11 stops after the backend tests (interrupted).
 - SonarQube stayed in STARTING and overloaded the 4 GB VM, so it was stopped. The latest code has no confirmed Quality Gate.
 - Docker Hub push needs your username, an access token (Jenkins credential ID `dockerhub-credentials`) and the image name.
-- `origin` (`Alaa-Rami/...`) appears to be the course sample. You need your own repository. Nothing has been pushed.
+- `origin` (`Alaa-Rami/...`) is the course sample. The project is pushed to the personal repository https://github.com/3abch9leu/Devops.git.
 - `backend/backend/` is an old duplicate that the pipeline does not use.
 
 ### Show it to your teacher
