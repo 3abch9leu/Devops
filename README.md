@@ -2,6 +2,31 @@
 
 This repository contains the Spring Boot API and Angular application from the course sample. The files added for this work prepare it for Maven/npm checks, Jenkins, Docker Compose, SonarQube, and Grafana.
 
+## Status on 22 December 2026 (read this first)
+
+Where this section and the older notes below disagree, this section is correct.
+
+### Checked and working
+- VM starts; MySQL and backend report healthy; the Angular app is running.
+- Adding an enterprise in the browser works. A failed save or load now shows an error message instead of doing nothing. The earlier failure was not reproduced; a stopped or still-starting backend is the likely cause.
+- Frontend: 2 of 2 tests and the production build pass (run on Windows). The new frontend Docker image builds in the VM.
+
+### Changed, not yet committed or run in Jenkins
+- `Jenkinsfile`: new separate **Build** stage (teacher requirement).
+- Enterprise page: error message on failed load or save.
+
+### Not finished
+- No Jenkins run has passed from start to end. Build #8 failed at deployment, #9 at SonarQube (HTTP 401), #10 at deployment, and #11 stops after the backend tests (interrupted).
+- SonarQube stayed in STARTING and overloaded the 4 GB VM, so it was stopped. The latest code has no confirmed Quality Gate.
+- Docker Hub push needs your username, an access token (Jenkins credential ID `dockerhub-credentials`) and the image name.
+- `origin` (`Alaa-Rami/...`) appears to be the course sample. You need your own repository. Nothing has been pushed.
+- `backend/backend/` is an old duplicate that the pipeline does not use.
+
+### Show it to your teacher
+1. `vagrant up` in `C:\Users\GIGABYTE\Documents\Vagrant\ubunto`, then `vagrant ssh` and `cd /vagrant/app && docker compose up -d mysql backend frontend`.
+2. Open http://192.168.33.10:4200/entreprises and add an enterprise.
+3. Open http://192.168.33.10:8080, job **AppGestionDesProjets-CI-CD**, to show the stages and console output.
+
 ## Detailed implementation record
 
 This section records the local work completed on 8 December 2026. The code changes are committed locally as `1e5dbc9` (tests and coverage) and `2cb49d8` (pass the saved Sonar token to the scanner). They are available in the VM's Jenkins mirror, but have not been pushed to GitHub.

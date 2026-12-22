@@ -15,12 +15,16 @@ export class EntreprisesComponent implements OnInit {
   entreprises = signal<Entreprise[]>([]);
   showForm = signal(false);
   editMode = signal(false);
+  error = signal('');
   current = signal<Entreprise>({ nom: '', adresse: '' });
 
   ngOnInit() { this.load(); }
 
   load() {
-    this.service.getAll().subscribe(data => this.entreprises.set(data));
+    this.service.getAll().subscribe({
+      next: data => { this.entreprises.set(data); this.error.set(''); },
+      error: () => this.error.set('Impossible de charger les entreprises. Vérifiez que le serveur est démarré.')
+    });
   }
 
   openAdd() {
@@ -39,7 +43,10 @@ export class EntreprisesComponent implements OnInit {
     const obs = this.editMode()
       ? this.service.update(this.current())
       : this.service.add(this.current());
-    obs.subscribe(() => { this.load(); this.cancel(); });
+    obs.subscribe({
+      next: () => { this.load(); this.cancel(); },
+      error: () => this.error.set("Échec de l'enregistrement. Vérifiez que le serveur est démarré.")
+    });
   }
 
   delete(id: number) {

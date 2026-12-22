@@ -36,6 +36,13 @@ pipeline {
             }
         }
 
+        stage('Build') {
+            steps {
+                sh 'chmod +x backend/mvnw'
+                sh './backend/mvnw -f backend/pom.xml -B -ntp clean compile'
+            }
+        }
+
         stage('Backend tests') {
             steps {
                 sh 'docker compose up -d mysql'
