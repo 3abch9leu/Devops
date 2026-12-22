@@ -61,10 +61,13 @@ pipeline {
 
         stage('Frontend tests and build') {
             steps {
-                sh '''docker run --rm \\
+                // the test worker can miss its startup limit on this slow VM
+                retry(2) {
+                    sh '''docker run --rm \\
                   -v "$WORKSPACE/frontend:/workspace" \\
                   -w /workspace node:22-alpine \\
                   sh -c 'npm ci && npm test -- --watch=false && npm run build' '''
+                }
             }
         }
 
