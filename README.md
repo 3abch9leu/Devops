@@ -2,31 +2,37 @@
 
 This repository contains the Spring Boot API and Angular application from the course sample. The files added for this work prepare it for Maven/npm checks, Jenkins, Docker Compose, SonarQube, and Grafana.
 
-## Status on 22 December 2026 (read this first)
+## Status on 23 December 2026 (read this first)
 
 Where this section and the older notes below disagree, this section is correct.
 
-### Checked and working
-- VM starts; MySQL and backend report healthy; the Angular app is running.
-- Adding an enterprise in the browser works. A failed save or load now shows an error message instead of doing nothing. The earlier failure was not reproduced; a stopped or still-starting backend is the likely cause.
-- Frontend: 2 of 2 tests and the production build pass (run on Windows). The new frontend Docker image builds in the VM.
+### Verified: Jenkins build #16 passed (commit a49f6cc)
+- Checkout, Build, backend tests (7 of 7), frontend tests (2 of 2), package, Docker image build.
+- Docker Hub push, tag `16`: `aziznasri/nasrimohamedaziz_4ssa4_gestionprojets` and `aziznasri/nasrimohamedaziz_4ssa4_gestionprojets-frontend`.
+- Deploy and monitor, SonarQube analysis, Quality Gate **OK**.
+- Grafana crashed after that deployment (damaged image); downloading the image again fixed it. Grafana health is OK and Prometheus reaches the backend.
+- Source code: https://github.com/3abch9leu/Devops.git
 
-### Changed, committed, not yet run in Jenkins
-- `Jenkinsfile`: new separate **Build** stage (teacher requirement).
-- Enterprise page: error message on failed load or save.
-- SonarQube stage: app containers are paused first and the startup wait is 20 minutes. SonarQube reached UP this way in a manual test.
-
-### Not finished
-- No Jenkins run has passed from start to end. Build #8 failed at deployment, #9 at SonarQube (HTTP 401), #10 at deployment, and #11 stops after the backend tests (interrupted).
-- SonarQube stayed in STARTING and overloaded the 4 GB VM, so it was stopped. The latest code has no confirmed Quality Gate.
-- Docker Hub push needs your username, an access token (Jenkins credential ID `dockerhub-credentials`) and the image name.
-- `origin` (`Alaa-Rami/...`) is the course sample. The project is pushed to the personal repository https://github.com/3abch9leu/Devops.git.
-- `backend/backend/` is an old duplicate that the pipeline does not use.
+### Pipeline order
+Checkout, Build, Backend tests, Frontend tests and build, Package, Build images, Push images, Deploy and monitor, SonarQube analysis, Quality Gate.
+SonarQube is last because it is very slow on a 4 GB VM and blocked the required stages. A failed gate marks the build as failed but does not undo the push.
 
 ### Show it to your teacher
-1. `vagrant up` in `C:\Users\GIGABYTE\Documents\Vagrant\ubunto`, then `vagrant ssh` and `cd /vagrant/app && docker compose up -d mysql backend frontend`.
-2. Open http://192.168.33.10:4200/entreprises and add an enterprise.
-3. Open http://192.168.33.10:8080, job **AppGestionDesProjets-CI-CD**, to show the stages and console output.
+1. In `C:\Users\GIGABYTE\Documents\Vagrant\ubunto` run `vagrant up`, then `vagrant ssh`, then `cd /vagrant/app && docker compose up -d mysql backend frontend prometheus grafana`.
+2. Application: http://192.168.33.10:4200/entreprises
+3. Jenkins: http://192.168.33.10:8080, job **AppGestionDesProjets-CI-CD**, build #16 (stages and console).
+4. Docker Hub: https://hub.docker.com/u/aziznasri
+5. Grafana: http://192.168.33.10:3000, Prometheus: http://192.168.33.10:9090
+6. SonarQube is stopped to save memory: `docker compose --profile analysis up -d sonarqube`, wait several minutes, open http://192.168.33.10:9000
+
+### Explain it in one sentence
+I push code with Git, and Jenkins builds it, tests it, makes Docker images, publishes them, deploys them and checks code quality.
+
+### Limits to know
+- Do not start a new build just before the demo: a build takes over an hour here and pauses the app during SonarQube.
+- The GitHub webhook is optional and not configured. Jenkins reads a local copy of the repository inside the VM.
+- The API has no login, and MySQL, Grafana and SonarQube use classroom passwords. Do not expose the VM outside your computer.
+- `backend/backend/` is an old duplicate that the pipeline does not use.
 
 ## Detailed implementation record
 
