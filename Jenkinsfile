@@ -95,8 +95,8 @@ pipeline {
                     passwordVariable: 'DOCKERHUB_TOKEN'
                 )]) {
                     sh '''echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
-                    docker push "$DOCKER_IMAGE:$IMAGE_TAG"
-                    docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG"
+                    docker push "$DOCKER_IMAGE:$IMAGE_TAG" || docker push "$DOCKER_IMAGE:$IMAGE_TAG" || docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+                    docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG" || docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG" || docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG"
                     docker logout'''
                 }
             }
