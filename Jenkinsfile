@@ -80,7 +80,7 @@ pipeline {
 
         stage('Build container images') {
             steps {
-                sh 'docker compose build backend frontend'
+                retry(2) { sh 'docker compose build backend frontend' }
             }
         }
 
