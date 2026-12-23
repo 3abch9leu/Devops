@@ -47,6 +47,8 @@ Verified on 23 December 2026: build #1 passed every stage in about 7 minutes (co
 
 Build #2 also passed every stage with Checkout taken directly from <https://github.com/3abch9leu/Devops.git> (commit `47655e6`, image tag `short-2`). This job no longer uses the local copy in the VM; the full pipeline job still does.
 
+Automatic start: the job checks GitHub every 2 minutes (**Poll SCM**, `H/2 * * * *`) and builds after a new push. This is not a webhook: GitHub cannot reach the VM's private address.
+
 To show it: open <http://192.168.33.10:8080/job/devops-pipeline-short/>, then build #1, then **Pipeline Overview**.
 
 ## Detailed implementation record
