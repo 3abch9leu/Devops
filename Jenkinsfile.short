@@ -1,0 +1,66 @@
+// Short pipeline: only the stages the teacher asked for. The full one is in Jenkinsfile.
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        DOCKER_IMAGE = 'aziznasri/nasrimohamedaziz_4ssa4_gestionprojets'
+        IMAGE_TAG = "short-${BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'chmod +x backend/mvnw'
+                sh './backend/mvnw -f backend/pom.xml -B -ntp clean compile'
+            }
+        }
+
+        stage('Tests') {
+            steps {
+                sh 'docker compose up -d --wait mysql'
+                sh '''SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/test_db?createDatabaseIfNotExist=true" \\
+                  SPRING_DATASOURCE_USERNAME=devops \\
+                  SPRING_DATASOURCE_PASSWORD=devops123 \\
+                  ./backend/mvnw -f backend/pom.xml -B -ntp verify'''
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                retry(2) { sh 'docker compose build backend' }
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh 'echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin'
+                    retry(3) { sh 'docker push "$DOCKER_IMAGE:$IMAGE_TAG"' }
+                }
+            }
+            post {
+                always { sh 'docker logout' }
+            }
+        }
+    }
+}
