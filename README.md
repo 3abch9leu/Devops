@@ -39,6 +39,14 @@ I push code with Git, and Jenkins builds it, tests it, makes Docker images, publ
 - The API has no login, and MySQL, Grafana and SonarQube use classroom passwords. Do not expose the VM outside your computer.
 - `backend/backend/` is an old duplicate that the pipeline does not use.
 
+## Short pipeline for the mi-validation
+
+Jenkins job `devops-pipeline-short` uses `Jenkinsfile.short` and has only the required stages: Checkout, Build, Tests (backend), Docker Build, Docker Push (backend image).
+
+Verified on 23 December 2026: build #1 passed every stage in about 7 minutes (commit `99f6087`, 7 of 7 tests), and pushed `aziznasri/nasrimohamedaziz_4ssa4_gestionprojets:short-1`.
+
+To show it: open <http://192.168.33.10:8080/job/devops-pipeline-short/>, then build #1, then **Pipeline Overview**.
+
 ## Detailed implementation record
 
 This section records the local work completed on 8 December 2026. The code changes are committed locally as `1e5dbc9` (tests and coverage) and `2cb49d8` (pass the saved Sonar token to the scanner). They are available in the VM's Jenkins mirror, but have not been pushed to GitHub.
