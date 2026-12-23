@@ -13,6 +13,11 @@ Where this section and the older notes below disagree, this section is correct.
 - Grafana crashed after that deployment (damaged image); downloading the image again fixed it. Grafana health is OK and Prometheus reaches the backend.
 - Source code: https://github.com/3abch9leu/Devops.git
 
+### Builds after #16 (not a full pass)
+Code newer than a49f6cc (security fixes, Angular 22.3.4, download cache, retries) has not passed a full pipeline yet.
+Builds #17 to #20 stopped on the VM or network: library download, Docker cache error, Docker Hub upload.
+Build #17 passed the tests with the security fixes (7 backend, 2 frontend), and the images built in #20. Docker Hub tag `16` is the code from build #16.
+
 ### Pipeline order
 Checkout, Build, Backend tests, Frontend tests and build, Package, Build images, Push images, Deploy and monitor, SonarQube analysis, Quality Gate.
 SonarQube is last because it is very slow on a 4 GB VM and blocked the required stages. A failed gate marks the build as failed but does not undo the push.
