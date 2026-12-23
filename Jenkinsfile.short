@@ -62,5 +62,36 @@ pipeline {
                 always { sh 'docker logout' }
             }
         }
+
+        // runs last: a SonarQube problem on this 4 GB VM must not block the Docker push
+        stage('SonarQube') {
+            options { timeout(time: 60, unit: 'MINUTES') }
+            steps {
+                sh 'docker compose stop backend frontend prometheus grafana mysql'
+                sh 'docker compose --profile analysis up -d --no-recreate sonarqube'
+                sh '''for i in $(seq 1 120); do
+                  if curl --fail --silent http://localhost:9000/api/system/status | grep -q '"status":"UP"'; then exit 0; fi
+                  sleep 10
+                done
+                echo 'SonarQube did not become ready in 20 minutes' >&2
+                exit 1'''
+                withSonarQubeEnv('Local SonarQube') {
+                    withCredentials([string(credentialsId: 'sonarqube-ci-token', variable: 'SONAR_TOKEN')]) {
+                        // qualitygate.wait fails the build if the Quality Gate fails
+                        sh '''./backend/mvnw -f backend/pom.xml -B -ntp \\
+                          -Dsonar.token="$SONAR_TOKEN" \\
+                          -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=1800 \\
+                          org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'''
+                    }
+                }
+            }
+            post {
+                always {
+                    // free the memory, then bring the app back
+                    sh 'docker compose --profile analysis stop sonarqube || true'
+                    sh 'docker compose start mysql backend frontend prometheus grafana || true'
+                }
+            }
+        }
     }
 }
