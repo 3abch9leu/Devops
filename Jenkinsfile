@@ -71,6 +71,44 @@ pipeline {
             }
         }
 
+        stage('Package') {
+            steps {
+                sh './backend/mvnw -f backend/pom.xml -B -ntp package -DskipTests'
+                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+            }
+        }
+
+        stage('Build container images') {
+            steps {
+                sh 'docker compose build backend frontend'
+            }
+        }
+
+        stage('Push images') {
+            when {
+                expression { return params.PUSH_IMAGE }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh '''echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
+                    docker push "$DOCKER_IMAGE:$IMAGE_TAG"
+                    docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG"
+                    docker logout'''
+                }
+            }
+        }
+
+        stage('Deploy and monitor') {
+            steps {
+                sh 'docker compose up -d mysql backend frontend prometheus grafana'
+                sh 'docker compose ps'
+            }
+        }
+        // SonarQube runs last: on this 4 GB VM it must not block the Docker push
         stage('SonarQube analysis') {
             steps {
                 // 4 GB VM: SonarQube needs the app containers' memory; Deploy brings them back.
@@ -132,49 +170,11 @@ pipeline {
                         gate_status=$(printf '%s' "$gate_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["projectStatus"]["status"])')
                         echo "SonarQube Quality Gate: $gate_status"
                         if [ "$gate_status" != 'OK' ]; then
-                          echo 'Quality Gate did not pass; packaging and image publication are stopped.' >&2
+                          echo 'Quality Gate did not pass; the build is marked as failed.' >&2
                           exit 1
                         fi'''
                     }
                 }
-            }
-        }
-
-        stage('Package') {
-            steps {
-                sh './backend/mvnw -f backend/pom.xml -B -ntp package -DskipTests'
-                archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
-            }
-        }
-
-        stage('Build container images') {
-            steps {
-                sh 'docker compose build backend frontend'
-            }
-        }
-
-        stage('Push images') {
-            when {
-                expression { return params.PUSH_IMAGE }
-            }
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKERHUB_USER',
-                    passwordVariable: 'DOCKERHUB_TOKEN'
-                )]) {
-                    sh '''echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USER" --password-stdin
-                    docker push "$DOCKER_IMAGE:$IMAGE_TAG"
-                    docker push "$DOCKER_IMAGE-frontend:$IMAGE_TAG"
-                    docker logout'''
-                }
-            }
-        }
-
-        stage('Deploy and monitor') {
-            steps {
-                sh 'docker compose up -d mysql backend frontend prometheus grafana'
-                sh 'docker compose ps'
             }
         }
     }
@@ -182,6 +182,8 @@ pipeline {
     post {
         always {
             sh 'docker compose --profile analysis stop sonarqube || true'
+            // SonarQube paused the app; bring it back
+            sh 'docker compose up -d mysql backend frontend prometheus grafana || true'
         }
     }
 }
