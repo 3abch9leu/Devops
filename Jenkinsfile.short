@@ -63,10 +63,23 @@ pipeline {
             }
         }
 
-        // runs last: a SonarQube problem on this 4 GB VM must not block the Docker push
+        stage('Deploy to Kubernetes') {
+            options { timeout(time: 30, unit: 'MINUTES') }
+            steps {
+                // Minikube belongs to the jenkins user; --ports keeps the site on VM port 30080
+                sh 'minikube status || minikube start --driver=docker --memory=2800 --cpus=3 --ports=30080:30080'
+                sh 'minikube image load "$DOCKER_IMAGE:$IMAGE_TAG"'
+                sh 'sed "s|:short-4|:$IMAGE_TAG|" k8s/app.yaml | kubectl apply -f -'
+                sh 'kubectl rollout status deploy/backend --timeout=900s'
+                sh 'kubectl get pods,services'
+            }
+        }
+
+        // runs last: a SonarQube problem on this small VM must not block the push or the deploy
         stage('SonarQube') {
             options { timeout(time: 60, unit: 'MINUTES') }
             steps {
+                sh 'minikube stop'
                 sh 'docker compose stop backend frontend prometheus grafana mysql'
                 sh 'docker compose --profile analysis up -d --no-recreate sonarqube'
                 sh '''for i in $(seq 1 120); do
@@ -90,6 +103,7 @@ pipeline {
                     // free the memory, then bring the app back
                     sh 'docker compose --profile analysis stop sonarqube || true'
                     sh 'docker compose start mysql backend frontend prometheus grafana || true'
+                    sh 'minikube start || true'
                 }
             }
         }

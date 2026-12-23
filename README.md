@@ -51,6 +51,23 @@ Automatic start: the job checks GitHub every 2 minutes (**Poll SCM**, `H/2 * * *
 
 To show it: open <http://192.168.33.10:8080/job/devops-pipeline-short/>, then build #1, then **Pipeline Overview**.
 
+## Kubernetes with Minikube
+
+- **Kubernetes** runs containers for you: it starts them, restarts them if they crash, and connects them.
+- **Minikube** is a small Kubernetes that runs on one machine, here inside the Vagrant VM.
+- A **pod** is one running copy of a container. A **service** gives pods a fixed name and port.
+
+`k8s/app.yaml` defines three pods: MySQL, Spring Boot (`backend`) and Angular (`frontend`). The site is at <http://192.168.33.10:30080>. Monitoring (Prometheus, Grafana) and SonarQube still run with Docker Compose, not in Kubernetes.
+
+The `Deploy to Kubernetes` stage of `Jenkinsfile.short` loads the new backend image into Minikube and applies the file. The frontend pod uses the image from build #20.
+
+After restarting the VM, start Minikube again:
+
+```bash
+sudo -u jenkins -H minikube start
+sudo -u jenkins -H kubectl get pods
+```
+
 ## Detailed implementation record
 
 This section records the local work completed on 8 December 2026. The code changes are committed locally as `1e5dbc9` (tests and coverage) and `2cb49d8` (pass the saved Sonar token to the scanner). They are available in the VM's Jenkins mirror, but have not been pushed to GitHub.
