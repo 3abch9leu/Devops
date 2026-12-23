@@ -45,6 +45,8 @@ Jenkins job `devops-pipeline-short` uses `Jenkinsfile.short` and has only the re
 
 Verified on 23 December 2026: build #1 passed every stage in about 7 minutes (commit `99f6087`, 7 of 7 tests), and pushed `aziznasri/nasrimohamedaziz_4ssa4_gestionprojets:short-1`.
 
+Build #2 also passed every stage with Checkout taken directly from <https://github.com/3abch9leu/Devops.git> (commit `47655e6`, image tag `short-2`). This job no longer uses the local copy in the VM; the full pipeline job still does.
+
 To show it: open <http://192.168.33.10:8080/job/devops-pipeline-short/>, then build #1, then **Pipeline Overview**.
 
 ## Detailed implementation record
